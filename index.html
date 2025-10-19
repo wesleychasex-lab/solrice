@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solana Rice: Answer Questions, Donate Solana!</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .question { margin-bottom: 20px; }
+        .options { margin: 10px 0; }
+        .option { margin: 5px 0; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .correct { color: green; font-weight: bold; }
+        .incorrect { color: red; font-weight: bold; }
+        .progress { margin: 20px 0; }
+        .metrics { display: flex; justify-content: space-around; margin: 20px 0; }
+        .metric { text-align: center; }
+        .info { background: #d4edda; padding: 10px; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>Solana Rice: Answer Questions, Donate Solana!</h1>
+    <div id="quiz">
+        <div id="question-container">
+            <div class="progress" id="progress">Progress: 0/20</div>
+            <div class="question" id="question"></div>
+            <div class="options" id="options"></div>
+            <button id="submit-btn" onclick="submitAnswer()">Submit Answer</button>
+        </div>
+        <div id="result" style="display: none;">
+            <h2>Quiz Complete!</h2>
+            <div class="metrics">
+                <div class="metric">
+                    <h3>Correct Answers</h3>
+                    <div id="score"></div>
+                </div>
+                <div class="metric">
+                    <h3>Total USD Equivalent</h3>
+                    <div id="usd"></div>
+                </div>
+                <div class="metric">
+                    <h3>Solana to Donate</h3>
+                    <div id="sol"></div>
+                </div>
+            </div>
+            <div class="info" id="donation-info"></div>
+            <button onclick="restartQuiz()">Restart Quiz</button>
+        </div>
+    </div>
+
+    <script>
+        // Define questions: majority physics (15 physics, 5 general)
+        const questions = [
+            // Physics Questions (15)
+            {
+                "question": "What is the unit of force in SI system?",
+                "options": ["Joule", "Newton", "Watt", "Pascal"],
+                "correct": 1
+            },
+            {
+                "question": "According to Newton's first law, an object at rest stays at rest unless acted upon by:",
+                "options": ["Gravity", "An unbalanced force", "Friction", "Inertia"],
+                "correct": 1
+            },
+            {
+                "question": "The acceleration due to gravity on Earth is approximately:",
+                "options": ["9.8 m/s²", "3.14 m/s²", "6.67 m/s²", "1.6 m/s²"],
+                "correct": 0
+            },
+            {
+                "question": "What is the speed of light in vacuum?",
+                "options": ["3 x 10^8 m/s", "3 x 10^6 m/s", "3 x 10^10 m/s", "3 x 10^4 m/s"],
+                "correct": 0
+            },
+            {
+                "question": "Ohm's law is V = ",
+                "options": ["IR", "I/R", "R/I", "I^2 R"],
+                "correct": 0
+            },
+            {
+                "question": "The first law of thermodynamics is a statement of conservation of:",
+                "options": ["Momentum", "Energy", "Charge", "Mass"],
+                "correct": 1
+            },
+            {
+                "question": "What is the wavelength of a wave with frequency 50 Hz and speed 340 m/s?",
+                "options": ["6.8 m", "17 m", "6800 m", "0.147 m"],
+                "correct": 0
+            },
+            {
+                "question": "In a series circuit, the total resistance is:",
+                "options": ["Sum of individual resistances", "Product of individual resistances", "Average of resistances", "Reciprocal of sum"],
+                "correct": 0
+            },
+            {
+                "question": "The unit of electric charge is:",
+                "options": ["Ampere", "Volt", "Coulomb", "Ohm"],
+                "correct": 2
+            },
+            {
+                "question": "What is the formula for kinetic energy?",
+                "options": ["1/2 mv^2", "mgh", "F d", "P t"],
+                "correct": 0
+            },
+            {
+                "question": "Archimedes' principle states that buoyant force equals:",
+                "options": ["Weight of object", "Weight of fluid displaced", "Density of object", "Volume of object"],
+                "correct": 1
+            },
+            {
+                "question": "The index of refraction n = ",
+                "options": ["c/v", "v/c", "sin i / sin r", "Both a and c"],
+                "correct": 3
+            },
+            {
+                "question": "What is the SI unit of power?",
+                "options": ["Joule", "Watt", "Newton", "Pascal"],
+                "correct": 1
+            },
+            {
+                "question": "In projectile motion, the horizontal velocity is:",
+                "options": ["Constant", "Increasing", "Decreasing", "Zero"],
+                "correct": 0
+            },
+            {
+                "question": "The focal length of a plane mirror is:",
+                "options": ["Zero", "Infinity", "Positive", "Negative"],
+                "correct": 1
+            },
+            // General Questions (5)
+            {
+                "question": "What is the capital of France?",
+                "options": ["Berlin", "Madrid", "Paris", "Rome"],
+                "correct": 2
+            },
+            {
+                "question": "Which planet is known as the Red Planet?",
+                "options": ["Venus", "Mars", "Jupiter", "Saturn"],
+                "correct": 1
+            },
+            {
+                "question": "What is 2 + 2?",
+                "options": ["3", "4", "5", "6"],
+                "correct": 1
+            },
+            {
+                "question": "Who wrote 'Romeo and Juliet'?",
+                "options": ["Charles Dickens", "William Shakespeare", "Jane Austen", "Mark Twain"],
+                "correct": 1
+            },
+            {
+                "question": "What is the largest ocean on Earth?",
+                "options": ["Atlantic", "Indian", "Arctic", "Pacific"],
+                "correct": 3
+            }
+        ];
+
+        let shuffledQuestions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let selectedOption = -1;
+
+        // Shuffle questions
+        function shuffle(array) {
+            const shuffled = [...array];
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+            return shuffled;
+        }
+
+        // Initialize quiz
+        function initQuiz() {
+            shuffledQuestions = shuffle(questions);
+            currentIndex = 0;
+            score = 0;
+            selectedOption = -1;
+            document.getElementById('quiz').style.display = 'block';
+            document.getElementById('result').style.display = 'none';
+            displayQuestion();
+        }
+
+        // Display current question
+        function displayQuestion() {
+            if (currentIndex >= shuffledQuestions.length) {
+                showResults();
+                return;
+            }
+            const q = shuffledQuestions[currentIndex];
+            document.getElementById('question').innerHTML = `<h3>Question ${currentIndex + 1}: ${q.question}</h3>`;
+            const optionsDiv = document.getElementById('options');
+            optionsDiv.innerHTML = '';
+            q.options.forEach((option, index) => {
+                const label = document.createElement('label');
+                label.className = 'option';
+                label.innerHTML = `<input type="radio" name="answer" value="${index}" onchange="selectOption(${index})"> ${option}`;
+                optionsDiv.appendChild(label);
+            });
+            document.getElementById('submit-btn').disabled = false;
+            updateProgress();
+        }
+
+        // Select option
+        function selectOption(index) {
+            selectedOption = index;
+            document.getElementById('submit-btn').disabled = false;
+        }
+
+        // Submit answer
+        function submitAnswer() {
+            if (selectedOption === -1) return;
+            const q = shuffledQuestions[currentIndex];
+            const isCorrect = selectedOption === q.correct;
+            if (isCorrect) {
+                score++;
+                document.getElementById('question').innerHTML += '<p class="correct">Correct!</p>';
+            } else {
+                document.getElementById('question').innerHTML += `<p class="incorrect">Incorrect. The correct answer is: ${q.options[q.correct]}</p>`;
+            }
+            document.getElementById('submit-btn').disabled = true;
+            document.getElementById('submit-btn').innerHTML = 'Next Question';
+            document.getElementById('submit-btn').onclick = nextQuestion;
+        }
+
+        // Next question
+        function nextQuestion() {
+            currentIndex++;
+            displayQuestion();
+            document.getElementById('submit-btn').innerHTML = 'Submit Answer';
+            document.getElementById('submit-btn').onclick = submitAnswer;
+        }
+
+        // Update progress
+        function updateProgress() {
+            const progress = document.getElementById('progress');
+            progress.innerHTML = `Progress: ${currentIndex}/${shuffledQuestions.length}`;
+        }
+
+        // Show results
+        function showResults() {
+            document.getElementById('question-container').style.display = 'none';
+            document.getElementById('result').style.display = 'block';
+            const usdPerCorrect = 0.01; // $0.01 USD per correct answer
+            const totalUsd = score * usdPerCorrect;
+            const solRate = 0.00001; // $1 USD = 0.00001 SOL
+            const totalSol = totalUsd * solRate;
+            document.getElementById('score').innerHTML = score;
+            document.getElementById('usd').innerHTML = `$${totalUsd.toFixed(2)}`;
+            document.getElementById('sol').innerHTML = `${totalSol.toFixed(8)} SOL`;
+            document.getElementById('donation-info').innerHTML = `Simulated donation of ${totalSol.toFixed(8)} SOL to a cause (e.g., via Solana blockchain wallet transfer). In a real app, integrate with Solana RPC for actual transfer.`;
+        }
+
+        // Restart quiz
+        function restartQuiz() {
+            document.getElementById('question-container').style.display = 'block';
+            document.getElementById('result').style.display = 'none';
+            initQuiz();
+        }
+
+        // Start the quiz
+        initQuiz();
+    </script>
+</body>
+</html>
